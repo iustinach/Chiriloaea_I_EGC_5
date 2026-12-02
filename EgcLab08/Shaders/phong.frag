@@ -20,46 +20,66 @@ uniform float uShininess;
 
 out vec4 FragColor;
 
+
 void main()
 {
-    // TODO 8.4: modelul Phong pe fragment (ambientala + difuza + speculara)
-    //   La fel ca in lit.vert (TODO 8.1 si 8.3), cu trei diferente:
-    //   - pozitia este vWorldPos, culoarea proprie vBase;
-    //   - normala vine interpolata: N = normalize(vNormal) (de ce? sectiunea 5.2);
-    //   - rezultatul merge direct in FragColor.
     vec3 P = vWorldPos;
     vec3 N = normalize(vNormal);
     vec3 base = vBase;
 
-    // Directia spre lumina
+    // Directia spre lumina si privitor
     vec3 L = normalize(uLightPos - P);
-
-    // Componenta difuza (Lambert)
-    float diffuse = max(dot(N, L), 0.0);
-
-    // Componenta ambientala + difuza
-    vec3 color = uKa * base
-               + uKd * diffuse * base * uLightColor;
-
-    // Directia spre privitor
     vec3 V = normalize(uViewPos - P);
 
-    // Reflexia luminii
-    vec3 R = reflect(-L, N);
+    // Componenta difuza
+    float diffuse = max(dot(N, L), 0.0);
 
     // Componenta speculara
     float specular = 0.0;
 
     if (diffuse > 0.0)
     {
-        specular = pow(max(dot(R, V), 0.0), uShininess);
+        if (uBlinn)
+        {
+            // Blinn-Phong
+            vec3 H = normalize(L + V);
+            specular = pow(
+                max(dot(N, H), 0.0),
+                4.0 * uShininess
+            );
+        }
+        else
+        {
+            // Phong clasic
+            vec3 R = reflect(-L, N);
+            specular = pow(
+                max(dot(R, V), 0.0),
+                uShininess
+            );
+        }
     }
 
-    color += uKs * specular * uLightColor;
+    // Distanta dintre punct si lumina
+    float d = length(uLightPos - P);
 
-    // TODO 8.6* (facultativ): (a) cu uBlinn = true, specular = pow(max(dot(N, H), 0.0), 4.0 * uShininess),
-    //   unde H = normalize(L + V); (b) atenuarea 1 / (kc + kl * d + kq * d * d), cu (kc, kl, kq) = uAttenuation,
-    //   aplicata componentelor difuza si speculara (sectiunea 6).
+    // Atenuarea luminii
+    float attenuation = 1.0 / max(
+        uAttenuation.x +
+        uAttenuation.y * d +
+        uAttenuation.z * d * d,
+        0.0001
+    );
+
+    // Ambientul NU este afectat de atenuare
+    vec3 ambient = uKa * base;
+
+    // Difuzul si specularul sunt afectate de atenuare
+    vec3 directLight =
+        uKd * diffuse * base * uLightColor +
+        uKs * specular * uLightColor;
+
+    vec3 color = ambient + attenuation * directLight;
 
     FragColor = vec4(color, 1.0);
 }
+
