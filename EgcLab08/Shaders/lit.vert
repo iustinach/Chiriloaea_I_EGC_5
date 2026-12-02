@@ -49,7 +49,17 @@ vec3 color = uKa * base
     //   V = directia spre privitor (uViewPos), R = reflect(-L, N);
     //   specular = pow(max(dot(R, V), 0.0), uShininess), doar daca diffuse > 0.0;
     //   color += uKs * specular * uLightColor.
+    vec3 V = normalize(uViewPos - P);
+vec3 R = reflect(-L, N);
 
+float specular = 0.0;
+
+if (diffuse > 0.0)
+{
+    specular = pow(max(dot(R, V), 0.0), uShininess);
+}
+
+color += uKs * specular * uLightColor;
     vColor = color;
     gl_Position = uProjection * uView * vec4(P, 1.0);
 }
